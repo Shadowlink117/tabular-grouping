@@ -1,0 +1,10 @@
+{
+	"id": "tabular-grouping",
+	"name": "Tabular Grouping",
+	"version": "0.2.2",
+	"minAppVersion": "1.5.7",
+	"description": "Browser-style tab groups: group, name and color tabs, collapse/expand groups, and close a group to reopen it later.",
+	"author": "Shea",
+	"isDesktopOnly": false,
+	"authorUrl": "https://github.com/Shadowlink117"
+}
