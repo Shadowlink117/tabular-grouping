@@ -251,9 +251,18 @@ export class PhoneSwitcher {
 					el = g.collapsed ? this.makeGroupCard(g.id) : this.makeHeader(g.id);
 					this.els.set(key, el);
 				}
-				if (g.collapsed) this.updateGroupCard(el, g);
-				else this.updateHeader(el, g, members.length);
-				if (el.nextElementSibling !== members[0]) members[0].insertAdjacentElement('beforebegin', el);
+				if (g.collapsed) {
+					this.updateGroupCard(el, g);
+					// The collapsed card takes the group's place in the grid, like any tab card.
+					if (el.nextElementSibling !== members[0]) members[0].insertAdjacentElement('beforebegin', el);
+				} else {
+					this.updateHeader(el, g, members.length);
+					// The label lives inside the group's first card, so the grid keeps flowing two cards
+					// per row. A full-width header row here left half-empty rows and stacked small
+					// groups down the left side.
+					const host = members[0].querySelector<HTMLElement>('.mobile-tab-preview') ?? members[0];
+					if (el.parentElement !== host || el.nextElementSibling) host.appendChild(el);
+				}
 			}
 		}
 		for (const card of this.marked) {
@@ -302,6 +311,9 @@ export class PhoneSwitcher {
 
 	private makeHeader(id: string): HTMLElement {
 		const el = createDiv({ cls: 'tg-card-header' });
+		// Sits on top of a tab card: keep touches here from also opening, dragging or long-pressing the card.
+		for (const type of ['touchstart', 'touchend', 'pointerdown', 'mousedown'] as const)
+			el.addEventListener(type, (e) => e.stopPropagation());
 		el.addEventListener('click', (e) => {
 			e.stopPropagation();
 			if ((e.target as HTMLElement).closest('.tg-card-header-more')) return;
@@ -320,9 +332,8 @@ export class PhoneSwitcher {
 		el.empty();
 		el.createSpan({ cls: 'tg-dot' });
 		el.createSpan({ cls: 'tg-card-header-name', text: g.name || 'Unnamed group' });
-		el.createSpan({ cls: 'tg-card-header-count', text: `${count} tab${count === 1 ? '' : 's'}` });
-		const collapse = el.createSpan({ cls: 'tg-card-header-icon', attr: { 'aria-label': 'Collapse group' } });
-		setIcon(collapse, 'chevrons-down-up');
+		el.createSpan({ cls: 'tg-card-header-count', text: String(count) });
+		el.setAttr('aria-label', `${g.name || 'Unnamed group'}, ${count} tab${count === 1 ? '' : 's'}. Tap to collapse.`);
 		const more = el.createSpan({ cls: 'tg-card-header-more clickable-icon', attr: { 'aria-label': 'Group options' } });
 		setIcon(more, 'more-horizontal');
 		more.addEventListener('click', (e) => {

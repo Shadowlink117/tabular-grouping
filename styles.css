@@ -236,18 +236,25 @@
 	align-items: center;
 }
 
-/* Expanded group: a full-width header row above its cards. */
+/* Expanded group: a label on its first card. It stays inside the card so the grid keeps two cards per row. */
 .tg-card-header {
-	flex: 0 0 100%;
+	position: absolute;
+	left: 6px;
+	bottom: 6px;
+	z-index: 1;
+	max-width: calc(100% - 12px);
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	padding: 6px 10px 6px 12px;
-	margin-bottom: -12px;
+	gap: 5px;
+	padding: 3px 2px 3px 8px;
 	border-radius: var(--radius-l);
-	background-color: color-mix(in srgb, var(--tg-color) 18%, transparent);
+	background-color: color-mix(in srgb, var(--tg-color) 35%, var(--background-primary));
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 	color: var(--text-normal);
+	font-size: var(--font-ui-small);
 	font-weight: var(--font-semibold);
+	line-height: 1.2;
 	cursor: pointer;
 	user-select: none;
 	-webkit-user-select: none;
@@ -256,30 +263,30 @@
 .tg-group-card .tg-dot {
 	--tg-dot: var(--tg-color);
 	flex: none;
-	width: 10px;
-	height: 10px;
+	width: 8px;
+	height: 8px;
 	border-radius: 50%;
 	background-color: var(--tg-color);
 }
 .tg-card-header-name {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .tg-card-header-count {
+	flex: none;
 	color: var(--text-muted);
 	font-weight: normal;
-	font-size: var(--font-ui-small);
-	white-space: nowrap;
-}
-.tg-card-header-icon {
-	margin-left: auto;
-	display: flex;
-	color: var(--text-muted);
 }
 .tg-card-header-more {
+	flex: none;
 	display: flex;
-	padding: 4px;
+	padding: 2px;
+}
+.tg-card-header-more svg {
+	width: 16px;
+	height: 16px;
 }
 
 /* Cards that belong to a group get a ring in the group's color. */

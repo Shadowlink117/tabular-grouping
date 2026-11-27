@@ -26,7 +26,7 @@ Groups are saved in the plugin's `data.json` and are linked to Obsidian's tab id
 
 - **Tablet**: same tab bar as desktop. Tap a chip to collapse/expand it, and **long-press** a chip for its menu. Touch can't drag groups, so the chip menu has *Move group left/right*.
 - **Phone** (Brave-mobile style, in the tab switcher you open with the tab-count button):
-  - An expanded group gets a colored header above its cards. Tap the header to collapse, or tap **⋯** for options.
+  - An expanded group's cards get a ring in the group's color, and its first card shows a label with the group's name. Tap the label to collapse, or tap **⋯** for options. Cards stay two to a row, so groups never leave gaps.
   - A collapsed group becomes one card showing its tabs. Tap it to expand, tap its **×** to save and close the group, or long-press it for options.
   - **Long-press a tab card** → *Add to tab group* to group it.
   - The **group button** next to + in the switcher's bottom bar has the current tab's group options, all groups, and saved, recently closed and other-device groups.

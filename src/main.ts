@@ -12,7 +12,6 @@ import {
 	ViewState,
 	WorkspaceLeaf,
 	WorkspaceTabs,
-	debounce,
 	setIcon,
 	type EventRef,
 } from 'obsidian';
@@ -161,7 +160,20 @@ export default class TabGroupsPlugin extends Plugin {
 	private saving: Promise<void> = Promise.resolve();
 	private switcher: PhoneSwitcher | null = null;
 
-	private requestSave = debounce(() => void this.persist(), 400, true);
+	/**
+	 * Save soon, but not on a timer: changes made in the same tick are written together, right after.
+	 * A 400ms debounce lost the last change whenever the app reloaded or (on phones) was killed
+	 * in the background before it fired, so groups came back collapsed/expanded the old way.
+	 */
+	private savePending = false;
+	private requestSave = () => {
+		if (this.savePending) return;
+		this.savePending = true;
+		queueMicrotask(() => {
+			this.savePending = false;
+			void this.persist();
+		});
+	};
 
 	async onload() {
 		this.deviceKey = this.loadDeviceKey();
@@ -193,6 +205,9 @@ export default class TabGroupsPlugin extends Plugin {
 			this.trimAuto();
 			this.ready = true;
 			this.known = new Set(this.allLeaves().map((l) => l.id));
+			// The tab restored as active at startup wasn't "opened" by the user: don't let it expand
+			// its group (on phones you often collapse the group you're in, then the app restarts).
+			this.lastActive = this.currentLeaf()?.id ?? null;
 			if (Platform.isMobile) {
 				const sw = new PhoneSwitcher(this.switcherHost());
 				if (sw.start((this.app as unknown as { mobileTabSwitcher?: unknown }).mobileTabSwitcher)) this.switcher = sw;
@@ -209,7 +224,7 @@ export default class TabGroupsPlugin extends Plugin {
 		this.frame = null;
 		this.switcher?.stop();
 		this.clearPaint();
-		// Flush any pending debounced save so a quick quit/reload never loses a change.
+		// Flush one last save so a quick quit/reload never loses a change.
 		void this.persist();
 	}
 
@@ -753,7 +768,7 @@ export default class TabGroupsPlugin extends Plugin {
 	}
 
 	private onActiveLeafChange(leaf: Leaf | null) {
-		if (!this.isTab(leaf)) return;
+		if (!this.ready || !this.isTab(leaf)) return;
 		if (leaf.id !== this.lastActive) {
 			this.prevActive = this.lastActive;
 			this.lastActive = leaf.id;
