@@ -1,6 +1,6 @@
 {
   "name": "tabular-grouping",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Browser-style tab groups: group, color, collapse, close and reopen tabs.",
   "main": "main.js",
   "type": "module",

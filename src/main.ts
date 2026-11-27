@@ -7,7 +7,7 @@ import {
 	Platform,
 	Plugin,
 	PluginSettingTab,
-	Setting,
+	type SettingDefinitionItem,
 	SuggestModal,
 	ViewState,
 	WorkspaceLeaf,
@@ -1416,7 +1416,8 @@ export default class TabGroupsPlugin extends Plugin {
 			const next = parent.children[last + 1];
 			if (!next) return;
 			const ng = this.groupOf(next);
-			const after = ng ? this.members(ng).at(-1)! : next;
+			const ngMembers = ng ? this.members(ng) : [];
+			const after = ngMembers[ngMembers.length - 1] ?? next;
 			this.moveBlockBefore(leaves, parent.children[parent.children.indexOf(after) + 1] ?? null);
 		}
 		this.commit();
@@ -2035,90 +2036,100 @@ class TabGroupsSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
-	display() {
-		const { containerEl } = this;
-		const s = this.plugin.data.settings;
-		containerEl.empty();
+	getControlValue(key: string): unknown {
+		if (key === 'deviceName') return this.plugin.deviceName;
+		return this.plugin.data.settings[key as keyof Settings];
+	}
 
-		new Setting(containerEl).setName('This device').setHeading();
-		new Setting(containerEl)
-			.setName('Device name')
-			.setDesc('Shown on your other devices under “Open on …”. Each device keeps its own open groups; saved and recently closed groups are shared through your vault sync.')
-			.addText((t) =>
-				t.setValue(this.plugin.deviceName).onChange((v) => {
-					this.plugin.deviceName = v;
-				}),
-			);
-		const others = Object.entries(this.plugin.others);
-		if (others.length) {
-			new Setting(containerEl).setName('Other devices').setHeading();
-			for (const [key, d] of others) {
-				const n = d.groups.length;
-				new Setting(containerEl)
-					.setName(d.name)
-					.setDesc(`${d.kind} · ${n} open group${n === 1 ? '' : 's'} · last change ${new Date(d.updatedAt).toLocaleString()}`)
-					.addButton((b) =>
-						b.setButtonText('Forget').onClick(() => {
-							this.plugin.forgetDevice(key);
-							this.display();
-						}),
-					);
-			}
+	setControlValue(key: string, value: unknown): void {
+		if (key === 'deviceName') {
+			this.plugin.deviceName = String(value);
+			return;
 		}
-		new Setting(containerEl).setName('Behavior').setHeading();
+		const s = this.plugin.data.settings;
+		if (key === 'maxClosed' && typeof value === 'number') {
+			s.maxClosed = value;
+			this.plugin.data.closed = this.plugin.data.closed.slice(0, value);
+		} else if ((key === 'joinNewTabs' || key === 'editOnCreate' || key === 'autoSaveClosed') && typeof value === 'boolean') {
+			s[key] = value;
+		} else return;
+		this.plugin.settingsChanged();
+	}
 
-		new Setting(containerEl)
-			.setName('New tabs join the group they were opened from')
-			.setDesc('When you open a new tab from a grouped tab and it lands right after the group, add it to the group (like Chrome).')
-			.addToggle((t) =>
-				t.setValue(s.joinNewTabs).onChange((v) => {
-					s.joinNewTabs = v;
-					this.plugin.settingsChanged();
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const others = Object.entries(this.plugin.others);
+		return [
+			{
+				type: 'group',
+				heading: 'This device',
+				items: [
+					{
+						name: 'Device name',
+						desc: 'Shown on your other devices under “Open on …”. Each device keeps its own open groups; saved and recently closed groups are shared through your vault sync.',
+						control: { type: 'text', key: 'deviceName' },
+					},
+				],
+			},
+			{
+				type: 'list',
+				heading: 'Other devices',
+				visible: () => Object.keys(this.plugin.others).length > 0,
+				emptyState: 'No other devices.',
+				items: others.map(([, d]) => {
+					const n = d.groups.length;
+					return {
+						name: d.name,
+						desc: `${d.kind} · ${n} open group${n === 1 ? '' : 's'} · last change ${new Date(d.updatedAt).toLocaleString()}`,
+					};
 				}),
-			);
-		new Setting(containerEl)
-			.setName('Name new groups right away')
-			.setDesc('Open the name/color editor when you create a group.')
-			.addToggle((t) =>
-				t.setValue(s.editOnCreate).onChange((v) => {
-					s.editOnCreate = v;
-					this.plugin.settingsChanged();
-				}),
-			);
-		new Setting(containerEl)
-			.setName('Auto-save closed group tabs')
-			.setDesc('If grouped tabs get closed outside the plugin (Close all, closing a window, a crash...), keep them under “Recently closed” in the saved-groups dropdown so you can bring them back. Kept for 7 days, up to 20 entries.')
-			.addToggle((t) =>
-				t.setValue(s.autoSaveClosed).onChange((v) => {
-					s.autoSaveClosed = v;
-					this.plugin.settingsChanged();
-				}),
-			);
-		new Setting(containerEl)
-			.setName('Saved groups to remember')
-			.addSlider((sl) =>
-				sl
-					.setLimits(5, 100, 5)
-					.setValue(s.maxClosed)
-					.setDynamicTooltip()
-					.onChange((v) => {
-						s.maxClosed = v;
-						this.plugin.data.closed = this.plugin.data.closed.slice(0, v);
-						this.plugin.settingsChanged();
-					}),
-			);
-		new Setting(containerEl)
-			.setName('Forget saved groups')
-			.setDesc(`${this.plugin.data.closed.length} saved.`)
-			.addButton((b) =>
-				b
-					.setButtonText('Clear')
-					.setWarning()
-					.onClick(() => {
-						this.plugin.data.closed = [];
-						this.plugin.commit();
-						this.display();
-					}),
-			);
+				onDelete: (index: number) => {
+					const entry = others[index];
+					if (!entry) return;
+					this.plugin.forgetDevice(entry[0]);
+					this.update();
+				},
+			},
+			{
+				type: 'group',
+				heading: 'Behavior',
+				items: [
+					{
+						name: 'New tabs join the group they were opened from',
+						desc: 'When you open a new tab from a grouped tab and it lands right after the group, add it to the group (like Chrome).',
+						control: { type: 'toggle', key: 'joinNewTabs' },
+					},
+					{
+						name: 'Name new groups right away',
+						desc: 'Open the name/color editor when you create a group.',
+						control: { type: 'toggle', key: 'editOnCreate' },
+					},
+					{
+						name: 'Auto-save closed group tabs',
+						desc: 'If grouped tabs get closed outside the plugin (Close all, closing a window, a crash...), keep them under “Recently closed” in the saved-groups dropdown so you can bring them back. Kept for 7 days, up to 20 entries.',
+						control: { type: 'toggle', key: 'autoSaveClosed' },
+					},
+					{
+						name: 'Saved groups to remember',
+						control: { type: 'slider', key: 'maxClosed', min: 5, max: 100, step: 5 },
+					},
+					{
+						name: 'Forget saved groups',
+						desc: `${this.plugin.data.closed.length} saved.`,
+						render: (setting) => {
+							setting.addButton((b) =>
+								b
+									.setButtonText('Clear')
+									.setDestructive()
+									.onClick(() => {
+										this.plugin.data.closed = [];
+										this.plugin.commit();
+										this.update();
+									}),
+							);
+						},
+					},
+				],
+			},
+		];
 	}
 }

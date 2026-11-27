@@ -1,1 +1,3 @@
-- Author is now listed as Shadowlink117.
+- Settings now use Obsidian's declarative settings API, so they show up in Obsidian's settings search.
+- Requires Obsidian 1.13.0 or newer. Older Obsidian versions keep getting 0.2.5.
+- Clears every remaining warning from the community directory's review.
