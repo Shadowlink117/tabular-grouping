@@ -56,7 +56,7 @@ const stamp = (c: Stamped) => c.updatedAt ?? c.closedAt;
 /** Read whatever is on disk (v1, v2 or nothing) into the v2 shape. */
 export function parseDisk<G extends { id: string }, C extends Stamped, S>(raw: unknown, defaults: S): Disk<G, C, S> {
 	const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-	const settings = { ...defaults, ...((r.settings as Partial<S>) ?? {}) } as S;
+	const settings = { ...defaults, ...((r.settings as Partial<S>) ?? {}) };
 	const closed = Array.isArray(r.closed) ? (r.closed as C[]) : [];
 	if (r.version === 2) {
 		return {

@@ -14,6 +14,7 @@ import {
 	WorkspaceTabs,
 	debounce,
 	setIcon,
+	type EventRef,
 } from 'obsidian';
 import { reconcile } from './reconcile';
 import { markLocalChanges, mergeDisk, parseDisk, snapshot, type DeviceRecord, type Disk } from './store';
@@ -184,7 +185,7 @@ export default class TabGroupsPlugin extends Plugin {
 		this.patchTabHeaderMenu();
 		this.patchTabDisplay();
 
-		this.watchDrags(document);
+		this.watchDrags(activeDocument);
 		this.registerEvent(this.app.workspace.on('window-open', (_w, win) => this.watchDrags(win.document)));
 
 		this.app.workspace.onLayoutReady(() => {
@@ -204,7 +205,7 @@ export default class TabGroupsPlugin extends Plugin {
 		// Stop drawing for good: the final save below must not repaint after we've cleaned up.
 		this.ready = false;
 		this.unloaded = true;
-		if (this.frame !== null) cancelAnimationFrame(this.frame);
+		if (this.frame !== null) window.cancelAnimationFrame(this.frame);
 		this.frame = null;
 		this.switcher?.stop();
 		this.clearPaint();
@@ -214,7 +215,7 @@ export default class TabGroupsPlugin extends Plugin {
 
 	/** Phone layout right now (Obsidian switches between phone and tablet layout on rotate/resize). */
 	isPhone(): boolean {
-		return document.body.hasClass('is-phone');
+		return activeDocument.body.hasClass('is-phone');
 	}
 
 	// -------------------------------------------------------------------------
@@ -399,8 +400,9 @@ export default class TabGroupsPlugin extends Plugin {
 	/** Leaf the user is working in, if it is in the main area. */
 	private currentLeaf(): Leaf | null {
 		const ws = this.app.workspace;
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const active = (ws as any).activeLeaf as Leaf | null;
+		// `activeLeaf` is deprecated in the API typings but still the only way to read the focused leaf
+		// without also picking sidebars; it is read defensively and may be undefined.
+		const active = (ws as unknown as { activeLeaf?: Leaf | null }).activeLeaf ?? null;
 		if (this.isTab(active)) return active;
 		return this.activeMainLeaf();
 	}
@@ -436,7 +438,7 @@ export default class TabGroupsPlugin extends Plugin {
 	 * catch the Menu it builds via Menu.forEvent. Falls back to `leaf-menu` if those internals move.
 	 */
 	private patchTabHeaderMenu() {
-		const plugin = this;
+		const addItems = (menu: Menu, leaf: Leaf) => this.addLeafMenuItems(menu, leaf);
 		const leafProto = WorkspaceLeaf.prototype as unknown as {
 			onOpenTabHeaderMenu?: (this: Leaf, ...args: unknown[]) => unknown;
 		};
@@ -446,8 +448,11 @@ export default class TabGroupsPlugin extends Plugin {
 
 		if (typeof origOpen !== 'function' || typeof origForEvent !== 'function') {
 			this.registerEvent(
-				// eslint-disable-next-line @typescript-eslint/no-explicit-any
-				(this.app.workspace as any).on('leaf-menu', (menu: Menu, leaf: Leaf) => this.addLeafMenuItems(menu, leaf)),
+				(
+					this.app.workspace as unknown as {
+						on(name: 'leaf-menu', cb: (menu: Menu, leaf: Leaf) => void): EventRef;
+					}
+				).on('leaf-menu', addItems),
 			);
 			return;
 		}
@@ -466,7 +471,7 @@ export default class TabGroupsPlugin extends Plugin {
 				return origOpen.apply(this, args);
 			} finally {
 				capturing = false;
-				if (captured) plugin.addLeafMenuItems(captured, this);
+				if (captured) addItems(captured, this);
 				captured = null;
 			}
 		};
@@ -483,7 +488,8 @@ export default class TabGroupsPlugin extends Plugin {
 	 * straight back afterwards; Obsidian never sees them and nothing animates.
 	 */
 	private patchTabDisplay() {
-		const plugin = this;
+		const chips = () => this.chipByGroup.values();
+		const rerender = () => this.scheduleRender();
 		const proto = WorkspaceTabs.prototype as unknown as {
 			updateTabDisplay?: (this: { tabsInnerEl?: HTMLElement }, ...args: unknown[]) => unknown;
 		};
@@ -493,7 +499,7 @@ export default class TabGroupsPlugin extends Plugin {
 			const inner = this.tabsInnerEl;
 			const stash: [HTMLElement, Element | null][] = [];
 			if (inner) {
-				for (const chip of plugin.chipByGroup.values()) {
+				for (const chip of chips()) {
 					if (chip.parentElement !== inner) continue;
 					stash.push([chip, chip.nextElementSibling]);
 					chip.remove();
@@ -507,7 +513,7 @@ export default class TabGroupsPlugin extends Plugin {
 					if (inner && next && next.parentElement === inner) inner.insertBefore(chip, next);
 					else lost = true;
 				}
-				if (lost) plugin.scheduleRender();
+				if (lost) rerender();
 			}
 		};
 		this.register(() => {
@@ -683,7 +689,7 @@ export default class TabGroupsPlugin extends Plugin {
 		const x = (target.anchor ? r.left : r.right) - width / 2;
 		const dm = this.dragManager();
 		if (dm?.showOverlay) {
-			dm.showOverlay((evt.target as HTMLElement).ownerDocument ?? document, { x, y: r.top, width, height: r.height });
+			dm.showOverlay((evt.target as HTMLElement).ownerDocument ?? activeDocument, { x, y: r.top, width, height: r.height });
 			this.dropMarker = el;
 		} else {
 			// Fallback if Obsidian's internals change.
@@ -766,7 +772,7 @@ export default class TabGroupsPlugin extends Plugin {
 
 	scheduleRender() {
 		if (!this.ready || this.unloaded || this.frame !== null) return;
-		this.frame = requestAnimationFrame(() => {
+		this.frame = window.requestAnimationFrame(() => {
 			this.frame = null;
 			this.render();
 		});
@@ -996,7 +1002,7 @@ export default class TabGroupsPlugin extends Plugin {
 			if (newTab.nextElementSibling !== buttons.btn) newTab.insertAdjacentElement('afterend', buttons.btn);
 			if (buttons.btn.nextElementSibling !== buttons.saved) buttons.btn.insertAdjacentElement('afterend', buttons.saved);
 			const n = String(this.data.closed.filter((c) => !c.auto).length || '');
-			const badge = buttons.saved.querySelector('.tg-badge') as HTMLElement | null;
+			const badge = buttons.saved.querySelector<HTMLElement>('.tg-badge');
 			if ((badge?.textContent ?? '') !== n) {
 				badge?.remove();
 				if (n) buttons.saved.createSpan({ cls: 'tg-badge', text: n });
@@ -1236,7 +1242,7 @@ export default class TabGroupsPlugin extends Plugin {
 				let target =
 					parent.children.slice(last + 1).find(usable) ?? parent.children.slice(0, first).reverse().find(usable);
 				if (!target) {
-					target = this.app.workspace.createLeafInParent(parent as never, last + 1) as Leaf;
+					target = this.app.workspace.createLeafInParent(parent, last + 1) as Leaf;
 					this.known.add(target.id);
 				}
 				const focused = this.currentLeaf() === current;
@@ -1257,7 +1263,7 @@ export default class TabGroupsPlugin extends Plugin {
 		const leaves = this.members(g);
 		if (save) {
 			const tabs: SavedTab[] = leaves
-				.map((l) => ({ title: l.getDisplayText(), state: l.getViewState(), eState: l.getEphemeralState() }))
+				.map((l) => ({ title: l.getDisplayText(), state: l.getViewState(), eState: l.getEphemeralState() as unknown }))
 				.filter((t) => t.state.type !== 'empty');
 			if (tabs.length > 0) {
 				this.data.closed = this.data.closed.filter((c) => c.id !== g.id);
@@ -1300,7 +1306,7 @@ export default class TabGroupsPlugin extends Plugin {
 			let index = parent.children.indexOf(lastLeaf) + 1;
 			const added: Leaf[] = [];
 			for (const tab of cg.tabs) {
-				const leaf = this.app.workspace.createLeafInParent(parent as never, index++) as Leaf;
+				const leaf = this.app.workspace.createLeafInParent(parent, index++) as Leaf;
 				this.known.add(leaf.id);
 				await leaf.setViewState({ ...tab.state, active: false }, tab.eState);
 				added.push(leaf);
@@ -1567,7 +1573,7 @@ export default class TabGroupsPlugin extends Plugin {
 		const last = leaves[leaves.length - 1];
 		if (!last) return;
 		const parent = last.parent;
-		const leaf = this.app.workspace.createLeafInParent(parent as never, parent.children.indexOf(last) + 1) as Leaf;
+		const leaf = this.app.workspace.createLeafInParent(parent, parent.children.indexOf(last) + 1) as Leaf;
 		g.leafIds.push(leaf.id);
 		g.collapsed = false;
 		this.known.add(leaf.id);

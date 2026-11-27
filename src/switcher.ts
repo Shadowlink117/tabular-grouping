@@ -47,8 +47,8 @@ interface MobileTabSwitcher {
 	menuBarEl?: HTMLElement;
 	groupContainers: Map<TabsLike, HTMLElement>;
 	tabPreviews: Map<string, { containerEl: HTMLElement }>;
-	render(scroll?: boolean): void;
-	moveTab(from: TabsLike, index: number, to: DropTarget): void;
+	render: (this: MobileTabSwitcher, scroll?: boolean) => void;
+	moveTab: (this: MobileTabSwitcher, from: TabsLike, index: number, to: DropTarget) => void;
 	getTabGroup(listEl: HTMLElement): TabsLike | null;
 }
 
@@ -130,15 +130,19 @@ export class PhoneSwitcher {
 		const s = sw as MobileTabSwitcher | undefined;
 		if (!s || typeof s.render !== 'function' || typeof s.moveTab !== 'function' || !(s.tabPreviews instanceof Map)) return false;
 		this.sw = s;
-		const self = this;
+		const isOurs = (x: MobileTabSwitcher) => x === this.sw;
+		const decorate = (scroll: boolean) => this.decorate(scroll);
+		const translate = (x: MobileTabSwitcher, from: TabsLike, index: number, to: DropTarget) =>
+			this.translateMove(x, from, index, to);
+		const noteMoved = (id: string) => this.host.noteMoved(id);
 		const proto = Object.getPrototypeOf(s) as MobileTabSwitcher;
 		const origRender = proto.render;
 		const origMove = proto.moveTab;
 		proto.render = function (this: MobileTabSwitcher, ...args: [boolean?]) {
 			const out = origRender.apply(this, args);
-			if (this === self.sw) {
+			if (isOurs(this)) {
 				try {
-					self.decorate(!!args[0]);
+					decorate(!!args[0]);
 				} catch (e) {
 					console.error('[tabular-grouping] switcher', e);
 				}
@@ -146,10 +150,10 @@ export class PhoneSwitcher {
 			return out;
 		};
 		proto.moveTab = function (this: MobileTabSwitcher, from: TabsLike, index: number, to: DropTarget) {
-			if (this !== self.sw) return origMove.call(this, from, index, to);
-			const fixed = self.translateMove(this, from, index, to);
+			if (!isOurs(this)) return origMove.call(this, from, index, to);
+			const fixed = translate(this, from, index, to);
 			if (!fixed) return origMove.call(this, from, index, to);
-			self.host.noteMoved(fixed.leafId);
+			noteMoved(fixed.leafId);
 			return origMove.call(this, from, fixed.from, { ...to, listEl: to.listEl, index: fixed.to });
 		};
 		this.unpatch = () => {
@@ -291,6 +295,7 @@ export class PhoneSwitcher {
 				this.host.switcherMenu().showAtPosition({ x: r.left, y: r.top });
 			});
 		}
+		spacer.addClass('tg-has-button');
 		spacer.appendChild(btn);
 		this.button = btn;
 	}

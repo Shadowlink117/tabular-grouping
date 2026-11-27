@@ -1,21 +1,25 @@
 {
   "name": "tabular-grouping",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Browser-style tab groups: group, color, collapse, close and reopen tabs.",
   "main": "main.js",
   "type": "module",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "lint": "eslint ."
   },
   "license": "MIT",
   "devDependencies": {
+    "@eslint/json": "^2.1.1",
     "@types/node": "^22.0.0",
-    "builtin-modules": "^4.0.0",
     "esbuild": "^0.24.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "latest",
     "tslib": "^2.8.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.74.0"
   }
 }

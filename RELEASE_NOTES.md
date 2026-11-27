@@ -1,0 +1,3 @@
+- Requires Obsidian 1.8.7 or newer (the plugin already used APIs from that version).
+- Fixes from the community directory's automated review: no `any` casts, popout-window-safe timers and documents, no `!important` or `:has()` in styles.
+- Release assets now come with GitHub build-provenance attestations.

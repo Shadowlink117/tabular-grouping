@@ -65,8 +65,9 @@
 	margin-right: 6px;
 }
 /* Collapsed groups hide their tabs (the tab currently on screen is kept visible). */
-.workspace-tab-header.tg-hidden {
-	display: none !important;
+.workspace-tab-header-container .workspace-tab-header.tg-hidden,
+.workspace-tab-header-container .workspace-tab-header.tg-hidden.is-active {
+	display: none;
 }
 
 /* ---------- Edit modal ---------- */
@@ -79,17 +80,18 @@
 	flex-wrap: wrap;
 	gap: 8px;
 }
-.tg-swatch {
+.tg-swatches button.tg-swatch,
+.tg-swatches button.tg-swatch:hover {
 	width: 26px;
 	height: 26px;
 	padding: 0;
 	border-radius: 50%;
-	background-color: var(--tg-color) !important;
+	background-color: var(--tg-color);
 	box-shadow: none;
 	border: 2px solid transparent;
 	cursor: pointer;
 }
-.tg-swatch.is-selected {
+.tg-swatches button.tg-swatch.is-selected {
 	border-color: var(--text-normal);
 	outline: 2px solid var(--background-primary);
 	outline-offset: -4px;
@@ -229,7 +231,7 @@
 	justify-content: center;
 	margin-left: 4px;
 }
-.mobile-tab-switcher-menu-spacer:has(.tg-switcher-button) {
+.mobile-tab-switcher-menu-spacer.tg-has-button {
 	display: flex;
 	align-items: center;
 }
@@ -287,8 +289,8 @@
 .mobile-tab.tg-card.is-active .mobile-tab-preview {
 	box-shadow: 0 0 0 3px var(--tg-color), 0 0 0 6px var(--interactive-accent);
 }
-.mobile-tab.tg-card-hidden {
-	display: none !important;
+.mobile-tab-switcher .mobile-tab.tg-card-hidden {
+	display: none;
 }
 
 /* Collapsed group: one card standing in for all its tabs. */
